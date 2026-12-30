@@ -18,6 +18,19 @@ export function lookbackStartIso(periodStartIso: string): string {
   return new Date(Date.parse(periodStartIso) - LOOKBACK_MS).toISOString();
 }
 
+export function parseProductViewTime(value: unknown): number {
+  if (typeof value !== "string" || value.trim() === "") {
+    throw new Error("Unparseable product view createdAt");
+  }
+  let normalized = value.trim().replace(" ", "T");
+  const zone = normalized.match(/(Z|[+-]\d{2}(?::?\d{2}|\d{2})?)$/i);
+  if (!zone) normalized += "Z";
+  else if (/^[+-]\d{2}$/.test(zone[1])) normalized += ":00";
+  const ms = Date.parse(normalized);
+  if (Number.isNaN(ms)) throw new Error("Unparseable product view createdAt");
+  return ms;
+}
+
 function visitorKey(visitorId: string | null | undefined): string {
   return visitorId == null ? "" : visitorId;
 }
@@ -56,7 +69,7 @@ export function countFilteredProductViews(
   let count = 0;
   for (const visitorRows of byVisitor.values()) {
     const timed = visitorRows
-      .map((row) => ({ row, t: Date.parse(row.createdAt) }))
+      .map((row) => ({ row, t: parseProductViewTime(row.createdAt) }))
       .sort((a, b) => a.t - b.t || a.row.id - b.row.id);
     let left = 0;
     let right = 0;

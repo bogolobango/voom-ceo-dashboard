@@ -8,10 +8,17 @@ const OTHER = { todaySearches: 11, todayWhatsappTaps: 4, yesterdaySearches: 7, y
 const fx = vi.hoisted(() => ({ views: [] as View[], pageCap: 1000, failOnPage: 0, pages: 0 }));
 
 vi.mock("./supabase.js", () => {
+  const ts = (v: string) => {
+    let n = String(v).trim().replace(" ", "T");
+    const z = n.match(/(Z|[+-]\d{2}(?::?\d{2}|\d{2})?)$/i);
+    if (!z) n += "Z";
+    else if (/^[+-]\d{2}$/.test(z[1])) n += ":00";
+    return Date.parse(n);
+  };
   const match = (row: View, s: any) =>
     (!s.eq.eventType || (row.eventType ?? "product_view") === s.eq.eventType) &&
-    (!s.gte.createdAt || row.createdAt >= s.gte.createdAt) &&
-    (!s.lt.createdAt || row.createdAt < s.lt.createdAt) &&
+    (!s.gte.createdAt || Number.isNaN(ts(row.createdAt)) || ts(row.createdAt) >= ts(s.gte.createdAt)) &&
+    (!s.lt.createdAt || Number.isNaN(ts(row.createdAt)) || ts(row.createdAt) < ts(s.lt.createdAt)) &&
     (s.gt.id == null || row.id > s.gt.id);
   const countFor = (s: any) => {
     const lt = !!s.lt.createdAt;
@@ -158,5 +165,36 @@ describe("/api/briefing product views", () => {
     expect(rest).toEqual({ ...OTHER, topSearches: [], zeroResultSearches: [], expiringVendors: [], activePaidVendors: 0, mrr: 0, topCategories: [] });
     expect(todayProductViews).toBe(4073); expect(yesterdayProductViews).toBe(3490);
     expect(pct(todayProductViews, yesterdayProductViews)).toBe("▲ 17%");
+  });
+
+  it("counts zoneless UTC timestamps the same in UTC, New York, and Tokyo", async () => {
+    const saved = process.env.TZ;
+    fx.views = [
+      view({ id: 1, createdAt: "2026-12-29 23:59:59.999", visitorId: "yhuman", productId: 1 }),
+      view({ id: 2, createdAt: "2026-12-30 00:00:00", visitorId: "thuman", productId: 1 }),
+      view({ id: 3, createdAt: "2026-12-30T01:45:00", visitorId: "edge", productId: 1 }),
+      ...Array.from({ length: 9 }, (_, i) => view({ id: i + 4, createdAt: "2026-12-30 02:00:00.123456", visitorId: "edge", productId: i + 2 })),
+      ...Array.from({ length: 9 }, (_, i) => view({ id: i + 13, createdAt: `2026-12-29 23:50:${String(i).padStart(2, "0")}`, visitorId: "look", productId: i + 1 })),
+      view({ id: 22, createdAt: "2026-12-30 00:01:00", visitorId: "look", productId: 10 }),
+      view({ id: 23, createdAt: "2026-12-29T19:00:00-05:00", visitorId: "offset", productId: 1 }),
+    ];
+    try {
+      for (const tz of ["UTC", "America/New_York", "Asia/Tokyo"]) {
+        process.env.TZ = tz;
+        const { status, body } = await getBriefing();
+        expect(status).toBe(200);
+        expect(body.data.todayProductViews).toBe(12);
+        expect(body.data.yesterdayProductViews).toBe(10);
+      }
+    } finally {
+      if (saved === undefined) delete process.env.TZ; else process.env.TZ = saved;
+    }
+  });
+
+  it("returns 500 when a product view createdAt cannot be parsed", async () => {
+    fx.views = [view({ id: 1, createdAt: "not-a-timestamp", visitorId: "bad", productId: 1 })];
+    const failed = await getBriefing();
+    expect(failed.status).toBe(500);
+    expect(failed.body.data).toBeUndefined();
   });
 });
