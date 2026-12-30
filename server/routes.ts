@@ -8,6 +8,7 @@ import { broadcastToGroups, verifyWebhookToken, processLeadMessage, parseWebhook
 import { normalizeQueryCached } from "./query-normalize.js";
 import { loadWaConfig, saveWaConfig } from "./wa-config.js";
 import { agentRouter } from "./agent/routes.js";
+import { countPeriodProductViews } from "./product-view-filter.js";
 
 const router = Router();
 
@@ -552,10 +553,10 @@ router.get("/api/briefing", async (_req, res) => {
     const [
       { count: todaySearches },
       { count: todayWhatsappTaps },
-      { count: todayProductViews },
+      todayProductViews,
       { count: yesterdaySearches },
       { count: yesterdayWhatsappTaps },
-      { count: yesterdayProductViews },
+      yesterdayProductViews,
       { count: todayNewVendors },
       { count: todayPartRequests },
       { count: yesterdayNewVendors },
@@ -571,10 +572,10 @@ router.get("/api/briefing", async (_req, res) => {
     ] = await Promise.all([
       supabase!.from("analytics_events").select("*", { count: "exact", head: true }).eq("eventType", "search").gte("createdAt", todayStart),
       supabase!.from("analytics_events").select("*", { count: "exact", head: true }).eq("eventType", "whatsapp_tap").gte("createdAt", todayStart),
-      supabase!.from("analytics_events").select("*", { count: "exact", head: true }).eq("eventType", "product_view").gte("createdAt", todayStart),
+      countPeriodProductViews(supabase!, todayStart),
       supabase!.from("analytics_events").select("*", { count: "exact", head: true }).eq("eventType", "search").gte("createdAt", yesterdayStart).lt("createdAt", todayStart),
       supabase!.from("analytics_events").select("*", { count: "exact", head: true }).eq("eventType", "whatsapp_tap").gte("createdAt", yesterdayStart).lt("createdAt", todayStart),
-      supabase!.from("analytics_events").select("*", { count: "exact", head: true }).eq("eventType", "product_view").gte("createdAt", yesterdayStart).lt("createdAt", todayStart),
+      countPeriodProductViews(supabase!, yesterdayStart, todayStart),
       supabase!.from("vendors").select("*", { count: "exact", head: true }).gte("createdAt", todayStart),
       supabase!.from("part_requests").select("*", { count: "exact", head: true }).gte("createdAt", todayStart),
       supabase!.from("vendors").select("*", { count: "exact", head: true }).gte("createdAt", yesterdayStart).lt("createdAt", todayStart),

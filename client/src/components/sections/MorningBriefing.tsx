@@ -238,7 +238,7 @@ export function MorningBriefing({ briefingData, vendors, kpis }: MorningBriefing
   // Comparison rows
   const comparisonRows = useMemo(() => [
     { label: 'Searches', today: todaySearches, yesterday: yesterdaySearches },
-    { label: 'Product Views', today: todayProductViews, yesterday: yesterdayProductViews },
+    { label: 'Product Views (filtered)', today: todayProductViews, yesterday: yesterdayProductViews },
     { label: 'WhatsApp Taps', today: todayWhatsappTaps, yesterday: yesterdayWhatsappTaps },
     { label: 'New Users', today: todayNewUsers, yesterday: yesterdayNewUsers },
     { label: 'New Vendors', today: todayNewVendors, yesterday: yesterdayNewVendors },
@@ -261,7 +261,7 @@ export function MorningBriefing({ briefingData, vendors, kpis }: MorningBriefing
         }}>
           {[
             { label: "Today's Searches", value: todaySearches, prev: yesterdaySearches },
-            { label: "Product Views", value: todayProductViews, prev: yesterdayProductViews },
+            { label: "Product Views (filtered)", value: todayProductViews, prev: yesterdayProductViews },
             { label: "WhatsApp Taps", value: todayWhatsappTaps, prev: yesterdayWhatsappTaps },
             { label: "New Users", value: todayNewUsers, prev: yesterdayNewUsers },
             { label: "MRR", value: mrr, prev: undefined, prefix: mrr > 0 ? 'GH₵ ' : '', customDisplay: mrr > 0 ? undefined : 'Pre-rev' },
@@ -290,6 +290,12 @@ export function MorningBriefing({ briefingData, vendors, kpis }: MorningBriefing
             </div>
           ))}
         </div>
+        <p style={{
+          fontSize: '0.68rem', color: '#94A3B8', margin: '0.35rem 0 0',
+          textAlign: 'center', lineHeight: 1.35, padding: '0 0.25rem',
+        }}>
+          Today and yesterday leave out views that look like bots.
+        </p>
       </div>
 
       {/* ═══════════════════════════════════════════════════════
